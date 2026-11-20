@@ -39,7 +39,16 @@ jobs:
       - name: Build debug APK
         run: |
           cd "$PROJECT_DIR"
-          gradle assembleDebug --stacktrace
+          set +e
+          gradle assembleDebug --console=plain > "$GITHUB_WORKSPACE/build.log" 2>&1
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            msg=$(grep -E "^e: |error:|What went wrong|Execution failed|AAPT" -A3 "$GITHUB_WORKSPACE/build.log" | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Ошибка сборки::$msg"
+            grep -E "^e: |error:|What went wrong|Execution failed|AAPT" -A3 "$GITHUB_WORKSPACE/build.log" | head -60
+            exit $code
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ChatApp.apk"
 
       - name: Upload APK as artifact
